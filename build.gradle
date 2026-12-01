@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.library' version '8.4.2'
+    id 'maven-publish'
+}
+
+group = 'com.github.1980suciono'
+
+version = '1.0.0'
+
+base {
+    archivesName = 'AndroidImageSupport'
+}
+
+android { 
+    namespace = 'com.indolibs.libs'
+    compileSdkVersion 35
+    defaultConfig {
+        minSdk = 21
+		targetSdkVersion 30
+    }
+   compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+	publishing {
+        singleVariant('release') {
+            withSourcesJar()
+        }
+    }
+}
+
+dependencies {
+
+	implementation fileTree(dir: 'libs', include: ['*.jar'])
+	
+	implementation 'com.github.1980suciono:CacheManager2:1.0.4'
+}
+
+
+
+afterEvaluate {
+	publishing {
+		publications {
+			release(MavenPublication) {
+				from components.release
+				groupId = 'com.github.1980suciono'
+				artifactId = 'AndroidImageSupport'
+				version = '1.0.0'
+			}
+		}
+	}
+} 
