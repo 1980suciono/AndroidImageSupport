@@ -158,7 +158,7 @@ public class AndroidImageSupport extends CacheManager2{
         return retrieveBitmap(str, 1);
     }
 	
-    public byte[] bitmapToBytes(Bitmap bitmap) {
+    public byte[] bitmapToByte(Bitmap bitmap) {
 		if (bitmap == null||bitmap.isRecycled())return null;
         try(ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream()){
 			bitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream);
@@ -233,6 +233,76 @@ public class AndroidImageSupport extends CacheManager2{
         return resizedImage;
     }
 	
+	public Bitmap resizeCenterCrop(byte[] imageBytes, int reqWidth, int reqHeight) {
+        if (imageBytes == null || imageBytes.length == 0) {
+            return null;
+        }
+
+        reqWidth = Math.max(1, reqWidth);
+        reqHeight = Math.max(1, reqHeight);
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length, options);
+
+        int srcWidth = options.outWidth;
+        int srcHeight = options.outHeight;
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            return null;
+        }
+
+        options.inSampleSize = calculateSampleSizeByDimensions(srcWidth, srcHeight, reqWidth, reqHeight);
+        options.inJustDecodeBounds = false;
+        options.inPreferredConfig = Bitmap.Config.RGB_565;
+
+        Bitmap sampled = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length, options);
+        if (sampled == null) {
+            return null;
+        }
+
+        Bitmap cropped = resizeCenterCrop(sampled, reqWidth, reqHeight);
+        if (cropped != sampled) {
+            sampled.recycle();
+        }
+        return cropped;
+    }
+
+    public Bitmap resizeCenterCrop(Bitmap source, int reqWidth, int reqHeight) {
+        if (source == null || source.isRecycled()) {
+            return null;
+        }
+
+        reqWidth = Math.max(1, reqWidth);
+        reqHeight = Math.max(1, reqHeight);
+
+        int srcWidth = source.getWidth();
+        int srcHeight = source.getHeight();
+
+        if (srcWidth == reqWidth && srcHeight == reqHeight) {
+            return source;
+        }
+
+        float scale = Math.max((float) reqWidth / srcWidth, (float) reqHeight / srcHeight);
+
+        int scaledSrcWidth = Math.min(srcWidth, Math.max(1, Math.round(reqWidth / scale)));
+        int scaledSrcHeight = Math.min(srcHeight, Math.max(1, Math.round(reqHeight / scale)));
+
+        int left = (srcWidth - scaledSrcWidth) / 2;
+        int top = (srcHeight - scaledSrcHeight) / 2;
+
+        Rect srcRect = new Rect(left, top, left + scaledSrcWidth, top + scaledSrcHeight);
+        Rect dstRect = new Rect(0, 0, reqWidth, reqHeight);
+
+        Bitmap.Config config = source.getConfig() != null ? source.getConfig() : Bitmap.Config.RGB_565;
+        Bitmap output = Bitmap.createBitmap(reqWidth, reqHeight, config);
+        Canvas canvas = new Canvas(output);
+
+        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        canvas.drawBitmap(source, srcRect, dstRect, paint);
+
+        return output;
+    }
+	
 	public byte[] zoomCenter(byte[] imgBytes, float zoomFactor) {
 		if (imgBytes == null || imgBytes.length == 0) {
 			return imgBytes;
@@ -284,41 +354,6 @@ public class AndroidImageSupport extends CacheManager2{
 		}
 	}
 
-    public Bitmap resizeCenterCrop(Bitmap source, int reqWidth, int reqHeight) {
-        if (source == null || source.isRecycled()) {
-            return null;
-        }
-
-        reqWidth = Math.max(1, reqWidth);
-        reqHeight = Math.max(1, reqHeight);
-
-        int srcWidth = source.getWidth();
-        int srcHeight = source.getHeight();
-
-        if (srcWidth == reqWidth && srcHeight == reqHeight) {
-            return source;
-        }
-
-        float scale = Math.max((float) reqWidth / srcWidth, (float) reqHeight / srcHeight);
-
-        int scaledSrcWidth = Math.min(srcWidth, Math.max(1, Math.round(reqWidth / scale)));
-        int scaledSrcHeight = Math.min(srcHeight, Math.max(1, Math.round(reqHeight / scale)));
-
-        int left = (srcWidth - scaledSrcWidth) / 2;
-        int top = (srcHeight - scaledSrcHeight) / 2;
-
-        Rect srcRect = new Rect(left, top, left + scaledSrcWidth, top + scaledSrcHeight);
-        Rect dstRect = new Rect(0, 0, reqWidth, reqHeight);
-
-        Bitmap.Config config = source.getConfig() != null ? source.getConfig() : Bitmap.Config.RGB_565;
-        Bitmap output = Bitmap.createBitmap(reqWidth, reqHeight, config);
-        Canvas canvas = new Canvas(output);
-
-        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
-        canvas.drawBitmap(source, srcRect, dstRect, paint);
-
-        return output;
-    }
 	
 	public Bitmap bytesToBitmap(byte[] imageBytes, int downScale){
 		if (imageBytes == null || imageBytes.length == 0) {
