@@ -158,7 +158,7 @@ public class AndroidImageSupport extends CacheManager2{
         return retrieveBitmap(str, 1);
     }
 	
-    public byte[] bitmapToByte(Bitmap bitmap) {
+    public byte[] bitmapToBytes(Bitmap bitmap) {
 		if (bitmap == null||bitmap.isRecycled())return null;
         try(ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream()){
 			bitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream);
@@ -302,6 +302,50 @@ public class AndroidImageSupport extends CacheManager2{
 
         return output;
     }
+	
+	public byte[] zoomCenter(byte[] imgBytes, float zoomFactor) {
+		if (imgBytes == null || imgBytes.length == 0) {
+			return imgBytes;
+		}
+
+		float effectiveZoom = Math.max(1.0f, zoomFactor);
+		if (effectiveZoom <= 1.0f) {
+			return imgBytes;
+		}
+
+		Bitmap src = imageSupport.bytesToBitmap(imgBytes, 1);
+		if (src == null || src.getWidth() <= 0 || src.getHeight() <= 0) {
+			return imgBytes;
+		}
+
+		int srcW = src.getWidth();
+		int srcH = src.getHeight();
+
+		int cropW = Math.max(1, Math.round(srcW / effectiveZoom));
+		int cropH = Math.max(1, Math.round(srcH / effectiveZoom));
+		int left = Math.max(0, (srcW - cropW) / 2);
+		int top = Math.max(0, (srcH - cropH) / 2);
+
+		if (left + cropW > srcW) {
+			cropW = srcW - left;
+		}
+		if (top + cropH > srcH) {
+			cropH = srcH - top;
+		}
+
+		Bitmap cropped = Bitmap.createBitmap(src, left, top, cropW, cropH);
+		if (cropped != src) {
+			src.recycle();
+		}
+
+		byte[] resultBytes = imageSupport.bitmapToBytes(cropped);
+		if (cropped != null && !cropped.isRecycled()) {
+			cropped.recycle();
+		}
+
+		return (resultBytes != null && resultBytes.length > 0) ? resultBytes : imgBytes;
+	}
+
 	
 	public Bitmap bytesToBitmap(byte[] imageBytes, int downScale){
 		if (imageBytes == null || imageBytes.length == 0) {
