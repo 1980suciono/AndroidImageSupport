@@ -158,7 +158,7 @@ public class AndroidImageSupport extends CacheManager2{
         return retrieveBitmap(str, 1);
     }
 	
-    public byte[] bitmapToByte(Bitmap bitmap) {
+    public byte[] bitmapToBytes(Bitmap bitmap) {
 		if (bitmap == null||bitmap.isRecycled())return null;
         try(ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream()){
 			bitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream);
