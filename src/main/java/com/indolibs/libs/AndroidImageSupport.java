@@ -233,39 +233,56 @@ public class AndroidImageSupport extends CacheManager2{
         return resizedImage;
     }
 	
-	public Bitmap resizeCenterCrop(byte[] imageBytes, int reqWidth, int reqHeight) {
-        if (imageBytes == null || imageBytes.length == 0) {
-            return null;
-        }
+	public byte[] zoomCenter(byte[] imgBytes, float zoomFactor) {
+		if (imgBytes == null || imgBytes.length == 0) {
+			return imgBytes;
+		}
 
-        reqWidth = Math.max(1, reqWidth);
-        reqHeight = Math.max(1, reqHeight);
+		if (Float.isNaN(zoomFactor) || Float.isInfinite(zoomFactor) || zoomFactor <= 1.0f) {
+			return imgBytes;
+		}
 
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length, options);
+		Bitmap src = null;
+		Bitmap cropped = null;
+		try {
+			src = bytesToBitmap(imgBytes, 1);
+			if (src == null || src.isRecycled() || src.getWidth() <= 0 || src.getHeight() <= 0) {
+				return imgBytes;
+			}
 
-        int srcWidth = options.outWidth;
-        int srcHeight = options.outHeight;
-        if (srcWidth <= 0 || srcHeight <= 0) {
-            return null;
-        }
+			int srcW = src.getWidth();
+			int srcH = src.getHeight();
 
-        options.inSampleSize = calculateSampleSizeByDimensions(srcWidth, srcHeight, reqWidth, reqHeight);
-        options.inJustDecodeBounds = false;
-        options.inPreferredConfig = Bitmap.Config.RGB_565;
+			int cropW = Math.max(1, Math.min(srcW, Math.round(srcW / zoomFactor)));
+			int cropH = Math.max(1, Math.min(srcH, Math.round(srcH / zoomFactor)));
+			int left = Math.max(0, (srcW - cropW) / 2);
+			int top = Math.max(0, (srcH - cropH) / 2);
 
-        Bitmap sampled = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length, options);
-        if (sampled == null) {
-            return null;
-        }
+			if (left + cropW > srcW) {
+				cropW = Math.max(1, srcW - left);
+			}
+			if (top + cropH > srcH) {
+				cropH = Math.max(1, srcH - top);
+			}
 
-        Bitmap cropped = resizeCenterCrop(sampled, reqWidth, reqHeight);
-        if (cropped != sampled) {
-            sampled.recycle();
-        }
-        return cropped;
-    }
+			cropped = Bitmap.createBitmap(src, left, top, cropW, cropH);
+			if (cropped == null || cropped.isRecycled()) {
+				return imgBytes;
+			}
+
+			byte[] resultBytes = bitmapToBytes(cropped);
+			return (resultBytes != null && resultBytes.length > 0) ? resultBytes : imgBytes;
+		} catch (OutOfMemoryError | IllegalArgumentException e) {
+			return imgBytes;
+		} finally {
+			if (cropped != null && cropped != src && !cropped.isRecycled()) {
+				cropped.recycle();
+			}
+			if (src != null && !src.isRecycled()) {
+				src.recycle();
+			}
+		}
+	}
 
     public Bitmap resizeCenterCrop(Bitmap source, int reqWidth, int reqHeight) {
         if (source == null || source.isRecycled()) {
@@ -302,50 +319,6 @@ public class AndroidImageSupport extends CacheManager2{
 
         return output;
     }
-	
-	public byte[] zoomCenter(byte[] imgBytes, float zoomFactor) {
-		if (imgBytes == null || imgBytes.length == 0) {
-			return imgBytes;
-		}
-
-		float effectiveZoom = Math.max(1.0f, zoomFactor);
-		if (effectiveZoom <= 1.0f) {
-			return imgBytes;
-		}
-
-		Bitmap src = imageSupport.bytesToBitmap(imgBytes, 1);
-		if (src == null || src.getWidth() <= 0 || src.getHeight() <= 0) {
-			return imgBytes;
-		}
-
-		int srcW = src.getWidth();
-		int srcH = src.getHeight();
-
-		int cropW = Math.max(1, Math.round(srcW / effectiveZoom));
-		int cropH = Math.max(1, Math.round(srcH / effectiveZoom));
-		int left = Math.max(0, (srcW - cropW) / 2);
-		int top = Math.max(0, (srcH - cropH) / 2);
-
-		if (left + cropW > srcW) {
-			cropW = srcW - left;
-		}
-		if (top + cropH > srcH) {
-			cropH = srcH - top;
-		}
-
-		Bitmap cropped = Bitmap.createBitmap(src, left, top, cropW, cropH);
-		if (cropped != src) {
-			src.recycle();
-		}
-
-		byte[] resultBytes = imageSupport.bitmapToBytes(cropped);
-		if (cropped != null && !cropped.isRecycled()) {
-			cropped.recycle();
-		}
-
-		return (resultBytes != null && resultBytes.length > 0) ? resultBytes : imgBytes;
-	}
-
 	
 	public Bitmap bytesToBitmap(byte[] imageBytes, int downScale){
 		if (imageBytes == null || imageBytes.length == 0) {
